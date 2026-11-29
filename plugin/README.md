@@ -13,7 +13,8 @@ message or answer. See the [repository README](../README.md) and the
 3. Open a teaching or practice session. The iPad shows the current question; draw
    there. The pad does not have to be open on the desktop.
 4. Submit as usual. **Remote draw (unsent)** means a drawing will go with your next
-   submission in this session.
+   submission in this session. Only the ink is sent: the question shown under it is a
+   guide and is left out of the image.
 5. To see the drawing on the desktop, press **Remote draw** in the top bar
    (Cmd/Ctrl+Shift+R).
 

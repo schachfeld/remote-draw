@@ -1,7 +1,7 @@
 import { toSvg } from "html-to-image";
 import { abortable, frame } from "./abort.ts";
 import { referenceFontCSS } from "./fonts.ts";
-import { exportBounds, exportRaster, referenceBounds, toWorld } from "./geometry.ts";
+import { exportBounds, exportRaster, toWorld } from "./geometry.ts";
 import type { Capture, Draft } from "./state.ts";
 
 export function hasVisibleInk(canvas: HTMLCanvasElement): boolean {
@@ -86,13 +86,14 @@ export async function captureBackground(root: HTMLElement | undefined, slots: re
   if (!raster.startsWith("data:image/png;base64,")) throw new Error("Could not capture the complete question reference.");
   return { background: raster, backgroundColor: background, width, height, pixelRatio };
 }
-/** Freeze both layers from one immutable attempt snapshot. No toolbar/chrome. */
+/** Export only the ink, on the sheet colour, from one immutable attempt snapshot.
+ * The question picture stays on the pad as a guide and is left out. */
 export async function exportSheet(captured: Capture, signal: AbortSignal): Promise<{ type: "image"; mimeType: "image/png"; data: string }> {
   signal.throwIfAborted();
   const draft = captured.draft, ink = captured.ink;
   if (!ink) throw new Error("No ink could be captured. Your drawing has been kept.");
   const inkBounds = toWorld(ink.image, draft.height);
-  const bounds = exportBounds(draft.width, draft.height, inkBounds);
+  const bounds = exportBounds(inkBounds);
   const raster = exportRaster(bounds, draft.pixelRatio, captured.imageScale);
   const sx = raster.width / bounds.width, sy = raster.height / bounds.height;
   const picture = new Image(); picture.src = `data:image/png;base64,${ink.image.png}`;
@@ -107,14 +108,6 @@ export async function exportSheet(captured: Capture, signal: AbortSignal): Promi
   const context = combined.getContext("2d");
   if (!context) throw new Error("Could not export your drawing. Your drawing has been kept.");
   context.fillStyle = draft.backgroundColor; context.fillRect(0, 0, combined.width, combined.height);
-  if (draft.background) {
-    const image = new Image(); image.src = draft.background;
-    await abortable(image.decode(), signal);
-    const reference = referenceBounds(draft.width, draft.height);
-    context.setTransform(sx, 0, 0, sy, -bounds.x * sx, -bounds.y * sy);
-    context.drawImage(image, reference.x, reference.y, reference.width, reference.height);
-    context.resetTransform();
-  }
   context.drawImage(layer, 0, 0);
   signal.throwIfAborted();
   const data = combined.toDataURL("image/png").split(",")[1];
