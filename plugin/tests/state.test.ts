@@ -32,9 +32,9 @@ it("puts the question picture at the top centre and never scales", () => {
   }
   assert.deepEqual(viewOrigin(800, 600, { x: 0, y: 0 }), { x: 400, y: 300 });
 });
-it("exports the question and the ink together with a margin, within the size cap", () => {
-  assert.deepEqual(exportBounds(670, 300, { x: -100, y: 200, width: 500, height: 100 }), { x: -359, y: -174, width: 783, height: 498 });
-  assert.deepEqual(exportBounds(0, 0, { x: 10, y: 20, width: 30, height: 40 }), { x: -14, y: -4, width: 78, height: 88 });
+it("exports only the ink with a margin, within the size cap", () => {
+  assert.deepEqual(exportBounds({ x: -100, y: 200, width: 500, height: 100 }), { x: -124, y: 176, width: 548, height: 148 });
+  assert.deepEqual(exportBounds({ x: 10, y: 20, width: 30, height: 40 }), { x: -14, y: -4, width: 78, height: 88 });
   assert.deepEqual(exportRaster({ x: 0, y: 0, width: 1000, height: 600 }, 2, 50), { width: 1000, height: 600 });
   assert.deepEqual(exportRaster({ x: 0, y: 0, width: 3000, height: 2000 }, 2, 100), { width: 2000, height: 1333 });
   assert.throws(() => exportRaster({ x: 0, y: 0, width: 0, height: 1 }, 2, 50));

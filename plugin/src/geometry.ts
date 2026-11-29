@@ -38,13 +38,10 @@ export function exportRaster(bounds: Bounds, pixelRatio: number, imageScale: num
   return { width: Math.max(1, Math.min(2000, Math.round(bounds.width * scale))),
     height: Math.max(1, Math.min(2000, Math.round(bounds.height * scale))) };
 }
-/** The question picture and the ink together, plus a margin. World coordinates.
- * Independent of camera and viewport. */
-export function exportBounds(width: number, height: number, ink: Bounds, padding = 24): Bounds {
-  const reference = referenceBounds(width, height), hasReference = width > 0 && height > 0;
-  const x = Math.floor(Math.min(ink.x, hasReference ? reference.x : ink.x) - padding);
-  const y = Math.floor(Math.min(ink.y, hasReference ? reference.y : ink.y) - padding);
-  const right = Math.ceil(Math.max(ink.x + ink.width, hasReference ? reference.x + width : ink.x + ink.width) + padding);
-  const bottom = Math.ceil(Math.max(ink.y + ink.height, hasReference ? reference.y + height : ink.y + ink.height) + padding);
+/** The ink plus a margin, in world coordinates. The question picture is only
+ * a guide on the pad and is never part of the export. */
+export function exportBounds(ink: Bounds, padding = 24): Bounds {
+  const x = Math.floor(ink.x - padding), y = Math.floor(ink.y - padding);
+  const right = Math.ceil(ink.x + ink.width + padding), bottom = Math.ceil(ink.y + ink.height + padding);
   return { x, y, width: right - x, height: bottom - y };
 }
