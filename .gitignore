@@ -1,5 +1,6 @@
 node_modules/
 dist/
+plugin/release/
 .sdk/
 .fake-ipad.json
 .DS_Store
