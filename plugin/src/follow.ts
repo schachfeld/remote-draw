@@ -14,8 +14,8 @@ export interface FollowHost {
   /** An iPad is connected. Without one no sheet is made. */
   connected(): boolean;
   pathname(): string;
-  /** Missing on LearnHarness versions without `ctx.app.currentSession`. */
-  currentSession?: () => { sessionId: string; kind: SessionSheet["kind"]; view: Pick<PluginSessionViewContext, "messages" | "input"> } | undefined;
+  /** The session page in front, or undefined while the host does not let us read it. */
+  currentSession: () => { sessionId: string; kind: SessionSheet["kind"]; view: Pick<PluginSessionViewContext, "messages" | "input"> } | undefined;
   call(name: string, input: unknown): Promise<unknown>;
   /** The question picture for a new sheet, in the current palette. */
   capture(reference: Reference | undefined, signal: AbortSignal): Promise<Picture>;
@@ -23,8 +23,6 @@ export interface FollowHost {
   lastStrokeAt(): number;
   /** The followed session or its sheet changed: tell the background service. */
   sync(): void;
-  /** A page was matched to a session. */
-  matched(pathname: string, sessionId: string): void;
   report(error: unknown): void;
 }
 interface Page { id: string; kind: SessionSheet["kind"]; view?: Pick<PluginSessionViewContext, "messages" | "input"> }
@@ -38,6 +36,8 @@ export class Follower {
   private readonly controller = new AbortController();
   private task: Promise<void> | undefined;
   private again = false;
+  /** A turn ended since the followed question was last read, so it may be answered. */
+  private outdated = false;
   constructor(private readonly sheets: Sheets, private readonly host: FollowHost) {}
 
   /** Look again at which page is in front. Safe to call often; runs are serialized. */
@@ -49,6 +49,12 @@ export class Follower {
     }).catch(error => { if (this.host.live()) this.host.report(error); })
       .finally(() => { this.task = undefined; if (this.again) this.follow(); });
   }
+  /** A turn ended in this session: its question may be a new one. */
+  settled(sessionId: string): void {
+    if (this.followed?.id !== sessionId) return;
+    this.outdated = true;
+    this.follow();
+  }
   /** Resolves when no run is in progress. */
   async idle(): Promise<void> { while (this.task) await this.task; }
   /** The pad took over: it owns its session's sheet now. */
@@ -57,11 +63,10 @@ export class Follower {
 
   private async page(): Promise<Page | undefined> {
     const host = this.host;
-    if (host.currentSession) {
-      const session = host.currentSession();
-      return session && { id: session.sessionId, kind: session.kind, view: session.view };
-    }
-    // Older LearnHarness: the path names the session, but there is no question to show.
+    const session = host.currentSession();
+    if (session) return { id: session.sessionId, kind: session.kind, view: session.view };
+    // The button is hidden in the More menu or not mounted yet. The path still
+    // names the session, but the question cannot be read.
     const id = sessionIdFromPath(host.pathname());
     if (!id) return undefined;
     const kind = this.sheets.sessions.get(id)?.kind ?? parseKindResponse(await host.call("get-session-kind", { sessionId: id }), id);
@@ -83,8 +88,7 @@ export class Follower {
     const known = sheets.sessions.get(page.id);
     if (known && known.kind !== page.kind) return this.unfollow();
     const state = sheets.session(page.id, page.kind);
-    if (this.followed !== state) { const previous = this.followed; this.followed = state; if (previous) sheets.dropUntouched(previous); }
-    host.matched(host.pathname(), state.id);
+    if (this.followed !== state) { const previous = this.followed; this.followed = state; this.outdated = false; if (previous) sheets.dropUntouched(previous); }
     const current = () => host.live() && this.followed === state && !host.padOpen();
     // A new practice problem resets the sheet, so know the problems before making one.
     if (page.view) sheets.observePoses(state, acceptedPoseKeys(page.view.messages), !known);
@@ -95,10 +99,14 @@ export class Follower {
     }
     const draft = state.draft, reference = page.view && referenceFor(page.view.input);
     const drawing = () => Date.now() - host.lastStrokeAt() < DRAWING_GRACE_MS;
+    // Without a view the last question stays until a turn ends; then it may be
+    // the wrong one, and a blank sheet is better.
+    const same = !!draft && (page.view || this.outdated ? sameReference(draft.reference, reference) : true);
     // Ink freezes the sheet. An empty one follows the question as it changes.
-    if (draft && (draft.ink || !host.currentSession || sameReference(draft.reference, reference) || drawing())) return host.sync();
+    if (draft && (draft.ink || same || drawing())) return host.sync();
     const picture = await host.capture(reference, this.controller.signal);
     if (!current() || state.draft !== draft || (draft && drawing())) return;
+    this.outdated = false;
     sheets.create(state, { ...picture, reference });
   }
 }

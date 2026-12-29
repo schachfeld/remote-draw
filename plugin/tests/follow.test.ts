@@ -5,23 +5,23 @@ import { parseKindResponse, sameReference, sessionIdFromPath } from "../src/page
 import { Sheets } from "../src/state.ts";
 import { PNG } from "./helpers.ts";
 
-type Session = NonNullable<ReturnType<NonNullable<FollowHost["currentSession"]>>>;
+type Session = NonNullable<ReturnType<FollowHost["currentSession"]>>;
 const problem = (statement: string, kind: Session["kind"] = "practice", id = "s1"): Session => ({ sessionId: id, kind, view: { messages: [],
   input: { type: "thinking", problem: { statement, occurrence: { messageId: "m", contentIndex: 0, toolCallId: "t", toolName: "problem" } } } as unknown as Session["view"]["input"] } });
 const text = (id: string, kind: Session["kind"] = "teaching"): Session => ({ sessionId: id, kind, view: { messages: [], input: { type: "text" } as unknown as Session["view"]["input"] } });
 const posed = (id: string) => [{ role: "assistant", id: `m-${id}`, content: [{ type: "toolCall", id, name: "problem" }] }, { role: "toolResult", toolCallId: id, toolName: "problem" }];
 
-function fixture(mode: "api" | "legacy") {
+function fixture() {
   const self = {
     live: true, padOpen: false, connected: true, path: "/", session: undefined as Session | undefined, stroke: 0,
-    captures: [] as (string | undefined)[], syncs: 0, calls: [] as string[], errors: [] as unknown[], matched: [] as string[],
+    captures: [] as (string | undefined)[], syncs: 0, calls: [] as string[], errors: [] as unknown[],
     kinds: new Map<string, string>(), poses: new Map<string, string[]>(), hold: undefined as Promise<void> | undefined,
   };
   let follower!: Follower;
   const sheets = new Sheets("window-aaaa", reason => { if (reason === "sheet") follower.follow(); }, () => {});
   const host: FollowHost = {
     live: () => self.live, padOpen: () => self.padOpen, connected: () => self.connected, pathname: () => self.path,
-    ...(mode === "api" ? { currentSession: () => self.session } : {}),
+    currentSession: () => self.session,
     async call(name, input) {
       const { sessionId } = input as { sessionId: string };
       self.calls.push(`${name}:${sessionId}`);
@@ -33,7 +33,7 @@ function fixture(mode: "api" | "legacy") {
       return { background: reference ? "data:image/png;base64," + PNG : "", backgroundColor: "#101010", width: reference ? 100 : 0, height: reference ? 40 : 0,
         pixelRatio: 2, palette: "p", theme: "dark" };
     },
-    lastStrokeAt: () => self.stroke, sync: () => { self.syncs++; }, matched: (path, id) => { self.matched.push(`${path}=${id}`); },
+    lastStrokeAt: () => self.stroke, sync: () => { self.syncs++; },
     report: error => { self.errors.push(error); },
   };
   follower = new Follower(sheets, host);
@@ -58,13 +58,13 @@ it("reads the session from a chat path only", () => {
 });
 
 it("gives the session in front a sheet with its question while no pad is open", async () => {
-  const f = fixture("api");
+  const f = fixture();
   f.self.path = "/chat/s1"; f.self.session = problem("Add 2 and 3");
   await f.run();
   const state = f.follower.followed!;
   assert.equal(state.id, "s1"); assert.equal(state.kind, "practice");
   assert.equal(state.draft?.reference?.question, "Add 2 and 3"); assert.equal(state.draft?.width, 100);
-  assert.deepEqual(f.self.captures, ["Add 2 and 3"]); assert.deepEqual(f.self.matched.at(-1), "/chat/s1=s1");
+  assert.deepEqual(f.self.captures, ["Add 2 and 3"]);
   assert.deepEqual(f.self.calls, []);
   // Looking again changes nothing: the same sheet stays on the iPad.
   const sheetId = state.draft!.sheetId;
@@ -73,7 +73,7 @@ it("gives the session in front a sheet with its question while no pad is open", 
 });
 
 it("lets an empty sheet follow the question and freezes it once there is ink", async () => {
-  const f = fixture("api");
+  const f = fixture();
   f.self.session = problem("First", "teaching");
   await f.run();
   const state = f.follower.followed!, first = state.draft!.sheetId;
@@ -92,7 +92,7 @@ it("lets an empty sheet follow the question and freezes it once there is ink", a
 });
 
 it("does not replace a sheet while a stroke is on its way", async () => {
-  const f = fixture("api");
+  const f = fixture();
   f.self.session = problem("First", "teaching");
   await f.run();
   const state = f.follower.followed!, first = state.draft!.sheetId;
@@ -109,7 +109,7 @@ it("does not replace a sheet while a stroke is on its way", async () => {
 });
 
 it("keeps ink with its own session when the page changes", async () => {
-  const f = fixture("api");
+  const f = fixture();
   f.self.session = text("a");
   await f.run();
   const a = f.follower.followed!;
@@ -129,7 +129,7 @@ it("keeps ink with its own session when the page changes", async () => {
 });
 
 it("makes no sheet without an iPad, and leaves the sheet to an open pad", async () => {
-  const f = fixture("api");
+  const f = fixture();
   f.self.session = text("a"); f.self.connected = false;
   await f.run();
   assert.equal(f.follower.followed, undefined); assert.equal(f.sheets.sessions.size, 0);
@@ -145,7 +145,7 @@ it("makes no sheet without an iPad, and leaves the sheet to an open pad", async 
 });
 
 it("resets a practice sheet for a new problem but not for the ones already there", async () => {
-  const f = fixture("api");
+  const f = fixture();
   f.self.session = { ...problem("One"), view: { ...problem("One").view, messages: posed("p1") as never } };
   await f.run();
   const state = f.follower.followed!;
@@ -158,8 +158,8 @@ it("resets a practice sheet for a new problem but not for the ones already there
   assert.notEqual(state.draft!.sheetId, first); assert.equal(state.draft!.ink, undefined); assert.equal(state.draft!.reference?.question, "Two");
 });
 
-it("falls back to the page path and a blank sheet on older LearnHarness", async () => {
-  const f = fixture("legacy");
+it("falls back to the page path and a blank sheet while the session cannot be read", async () => {
+  const f = fixture();
   f.self.kinds.set("old-1", "practice"); f.self.poses.set("old-1", ["pose-1"]);
   f.self.path = "/chat/old-1";
   await f.run();
@@ -180,8 +180,33 @@ it("falls back to the page path and a blank sheet on older LearnHarness", async 
   assert.equal(f.follower.followed, undefined); assert.equal(f.sheets.sessions.has("missing"), false);
 });
 
+it("keeps the question when the session can no longer be read, until a turn ends", async () => {
+  const f = fixture();
+  f.self.path = "/chat/s1"; f.self.session = problem("First", "teaching");
+  await f.run();
+  const state = f.follower.followed!, first = state.draft!.sheetId;
+  f.self.session = undefined; // The button moved into the closed More menu.
+  await f.run();
+  assert.equal(f.follower.followed, state); assert.equal(state.draft!.sheetId, first);
+  f.follower.settled("other"); await f.follower.idle();
+  assert.equal(state.draft!.sheetId, first);
+  f.follower.settled("s1"); await f.follower.idle();
+  assert.notEqual(state.draft!.sheetId, first); assert.equal(state.draft!.background, "");
+  // Readable again: the current question comes back.
+  f.self.session = problem("Second", "teaching");
+  await f.run();
+  assert.equal(state.draft!.reference?.question, "Second");
+  // Ink is never replaced, whatever ends.
+  f.ink("s1");
+  const inked = state.draft!.sheetId;
+  f.self.session = undefined;
+  f.follower.settled("s1"); await f.follower.idle();
+  assert.equal(state.draft!.sheetId, inked); assert.ok(state.draft!.ink);
+  assert.deepEqual(f.self.calls, [], "a known session is not asked about again");
+});
+
 it("stops when the plugin is disabled", async () => {
-  const f = fixture("api");
+  const f = fixture();
   f.self.session = text("a");
   f.follower.follow(); f.self.live = false; f.follower.dispose();
   await f.follower.idle();
