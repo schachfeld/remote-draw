@@ -12,7 +12,7 @@ message or answer. See the [repository README](../README.md) and the
    app. This is needed once per iPad.
 3. Open a teaching or practice session. The iPad shows the current question; draw
    there. The pad does not have to be open on the desktop.
-4. Submit as usual. **Remote draw (unsent)** means a drawing will go with your next
+4. Submit as usual. **Draw (unsent)** in the top bar means a drawing will go with your next
    submission in this session. Only the ink is sent: the question shown under it is a
    guide and is left out of the image.
 5. To see the drawing on the desktop, press **Remote draw** in the top bar
@@ -31,10 +31,13 @@ submission there; switching sessions keeps it, and coming back shows it again on
 iPad. A sheet without ink follows the question as it changes; once there is ink, the
 question picture on it stays as it was.
 
-Showing the question on the iPad without the pad needs a LearnHarness version with
-`ctx.app.currentSession()` (newer than 0.7.0). On older versions the plugin reads the
-session from the page address instead and the iPad gets a blank sheet; press
-**Remote draw** before drawing if you want the question on it.
+The plugin can only read the question while its **Remote draw** button is in the top
+bar. When the window is too narrow or the session title too long, LearnHarness moves
+the button into **More plugin actions**. The iPad then keeps the question it already
+shows until the next turn ends, and gets a blank sheet after that. Widen the window, or
+press **Remote draw** before drawing, to get the question back.
+
+Needs LearnHarness 0.9.0 or newer.
 
 Unsent drawings live in the app window's memory. Reloading or restarting LearnHarness
 loses them on the desktop.

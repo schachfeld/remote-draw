@@ -1,7 +1,7 @@
 import type { Reference } from "./reference.ts";
 
-/** The session a page path names. Used only on LearnHarness versions that cannot
- * tell a plugin which session is in front (no `ctx.app.currentSession`). */
+/** The session a page path names. Used only while the top-bar button, which can
+ * read the session itself, is not mounted. */
 export function sessionIdFromPath(pathname: string): string | undefined {
   const match = /^\/chat\/([^/]+)\/?$/.exec(pathname);
   if (!match) return undefined;

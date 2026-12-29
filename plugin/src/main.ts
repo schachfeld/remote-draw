@@ -1,6 +1,7 @@
-import type { PluginAction, PluginActionContext, PluginFrontendContext, PluginSurfaceProps, PluginWidgetHandle } from "learnharness-plugin-api";
+import type { PluginAction, PluginFrontendContext, PluginSurfaceProps, PluginWidgetHandle } from "learnharness-plugin-api";
 import { abortable } from "./abort.ts";
 import { exportSheet } from "./capture.ts";
+import { DrawButton, type SessionAction } from "./draw-button.ts";
 import { Follower } from "./follow.ts";
 import { referenceOnSheet } from "./geometry.ts";
 import { REMOTE_DRAW } from "./icons.ts";
@@ -19,7 +20,6 @@ import { appPalette, captureReference, colorHex, recolorReference } from "./them
 export const KEEP_PAD_MS = 10_000;
 /** How often the window looks at which page is in front while no pad is open. */
 export const FOLLOW_MS = 1000;
-type SessionAction = Extract<PluginActionContext, { surface: "session" }>;
 interface OpenPad {
   session: SessionSheet;
   controller: AbortController;
@@ -37,19 +37,15 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
   const cleanups: (() => void)[] = [], observers = new Set<() => void>();
   const paletteController = new AbortController();
   let appliedPalette = appPalette().key, paletteTask: Promise<void> | undefined;
-  // Opaque public path strings are associated ONLY on an actual contextual click.
-  // No route parsing or global-current-session inference is used for targeting.
-  const pageSessions = new Map<string, string>();
   const report = (error: unknown) => { if (!disposed && !ctx.signal.aborted) console.error("Remote Draw could not sync; existing work is kept.", error); };
   const live = () => !disposed && !ctx.signal.aborted;
-  // Everything the host reads from this plugin: the button label (pending) and
-  // hasPendingInput (pending, plus seenPoses for practice problem targets).
+  // Everything the host reads from this plugin: hasPendingInput (pending, plus seenPoses for practice problem targets).
   let hostKey: string | undefined;
   const sheets = new Sheets(windowId, reason => {
     if (!live() || reason === "camera") return;
     const key = [...sheets.sessions.values()].map(state => `${state.id}:${sheets.pending(state) ? 1 : 0}:${state.draft ? 1 : 0}:` +
       `${state.draft?.ink ? 1 : 0}:${state.seenPoses.size}`).join("|");
-    if (key !== hostKey) { hostKey = key; ctx.refreshActions(); ctx.refreshSubmissions(); }
+    if (key !== hostKey) { hostKey = key; button.refresh(); ctx.refreshSubmissions(); }
     // A followed sheet that was reset or emptied is made again for the current question.
     if (reason === "sheet" || (reason === "ink" && follower.followed?.draft && !follower.followed.draft.ink)) follower.follow();
     if (reason === "sheet") {
@@ -118,12 +114,15 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
 
   // ---- Drawing without the pad ----------------------------------------------
   let lastStrokeAt = 0;
-  const canReadSession = typeof ctx.app.currentSession === "function";
+  const button = new DrawButton({
+    pending: sessionId => { const state = sheets.sessions.get(sessionId); return !!state && sheets.pending(state); },
+    toggle, report, mounted: () => follow(),
+  });
   const follower = new Follower(sheets, {
     live, padOpen, report,
     connected: () => !!status?.devices.some(device => device.connected),
     pathname: () => ctx.app.pathname(),
-    ...(canReadSession ? { currentSession: () => ctx.app.currentSession() } : {}),
+    currentSession: () => button.currentSession(),
     call: (name, input) => ctx.call(name, input),
     async capture(reference, signal) {
       let palette: ReturnType<typeof appPalette>, sheet: Awaited<ReturnType<typeof captureReference>>;
@@ -132,7 +131,6 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
     },
     lastStrokeAt: () => lastStrokeAt,
     sync: () => syncPad(),
-    matched: (pathname, sessionId) => { pageSessions.set(pathname, sessionId); },
   });
   const follow = () => follower.follow();
   function toggle(context: SessionAction): void {
@@ -140,7 +138,6 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
     const hadState = sheets.sessions.has(context.sessionId);
     const state = sheets.session(context.sessionId, context.kind);
     const wasOpen = open?.session === state;
-    pageSessions.set(ctx.app.pathname(), state.id);
     sheets.observePoses(state, acceptedPoseKeys(context.view.messages), !hadState);
     if (wasOpen) { if (open?.session === state) close(open); return; }
     if (open) close(open);
@@ -177,15 +174,8 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
     } catch (error) { close(pad); throw error; }
   }
   const action: PluginAction = {
-    id: "remote-draw", icon: REMOTE_DRAW,
+    id: "remote-draw", name: "Remote draw", icon: REMOTE_DRAW,
     shortcut: { scope: { sessions: ["teaching", "practice"] }, defaultBinding: "mod+shift+r" },
-    // A readonly string accessor uses public pathname + our click-time mapping;
-    // no state capture occurs in disabled/render-time predicates.
-    get name() {
-      const id = pageSessions.get(ctx.app.pathname());
-      const state = id ? sheets.sessions.get(id) : undefined;
-      return state && sheets.pending(state) ? "Remote draw (unsent)" : "Remote draw";
-    },
     run(context) { if (context.surface === "session") toggle(context); },
   };
   function applySettings(value: unknown): void {
@@ -235,7 +225,7 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
     disposed = true;
     paletteController.abort(); follower.dispose();
     for (const cleanup of cleanups.splice(0)) cleanup();
-    sheets.dispose(); pageSessions.clear(); observers.clear();
+    sheets.dispose(); observers.clear();
   };
   ctx.cleanup(dispose);
   cleanups.push(ctx.onNotification(event => {
@@ -249,7 +239,8 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
   }));
   cleanups.push(ctx.onAppEvent(event => {
     if (event.type !== "turn-settled" && event.type !== "record-changed") return;
-    if (follower.followed?.id === event.chatId) follow();
+    if (event.type === "turn-settled") follower.settled(event.chatId);
+    else if (follower.followed?.id === event.chatId) follow();
     const state = sheets.sessions.get(event.chatId);
     if (state?.kind === "practice") void refreshPoses(state, ctx.signal).catch(report);
   }));
@@ -293,8 +284,8 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
       async cancelPairing() { applyStatus(await ctx.call("cancel-pairing")); },
       async forget(deviceId) { applyStatus(await ctx.call("forget-device", { deviceId })); },
     })));
-    cleanups.push(ctx.registerAction(action));
-    cleanups.push(ctx.placeAction({ id: "session-remote-draw", actionId: "remote-draw", location: "top-bar", sessions: ["teaching", "practice"] }));
+    cleanups.push(ctx.registerAction(action)); // The keyboard shortcut.
+    cleanups.push(button.register(ctx));
     cleanups.push(ctx.registerSubmissionInterceptor({
       id: "drawing", priority: 0,
       hasPendingInput(target) {
