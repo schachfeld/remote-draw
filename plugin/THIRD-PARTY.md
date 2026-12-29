@@ -17,7 +17,7 @@ commit `48dd022`, AGPL-3.0-only) for its frozen background composition.
 ## Bundled packages
 
 All MIT licensed unless the copied licence file says otherwise. Each package's
-licence is copied to `dist/licenses/` during the build.
+licence is copied to `assets/licenses/` during the build.
 
 - html-to-image 1.11.13 — captures the plugin-owned question reference.
 - qrcode-generator 2.0.4 — draws the pairing QR code.

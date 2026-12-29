@@ -27,13 +27,15 @@ for (const result of [frontend, backend]) for (const input of Object.keys(result
 for (const file of ["manifest.json", "README.md", "LICENSE", "THIRD-PARTY.md"]) fs.copyFileSync(path.join(root, file), path.join(output, file));
 fs.copyFileSync(path.join(root, "src/styles.css"), path.join(output, "styles.css"));
 // Every bundled package ships its licence; a package without one fails the build.
-fs.mkdirSync(path.join(output, "licenses"));
+// LearnHarness installs only root files and assets/, and refuses names starting with "@".
+const licenses = path.join(output, "assets/licenses");
+fs.mkdirSync(licenses, { recursive: true });
 for (const name of [...packages].sort()) {
-  const directory = path.join(root, "node_modules", name), target = `${name.replace("/", "__")}-LICENSE`;
+  const directory = path.join(root, "node_modules", name), target = `${name.replace(/^@/, "").replace("/", "__")}-LICENSE`;
   const shipped = fs.readdirSync(directory).find(file => /^licen[cs]e(\.|$)/i.test(file));
   // licenses/ holds the text for packages that publish none.
   const source = shipped ? path.join(directory, shipped) : path.join(root, "licenses", target);
   if (!fs.existsSync(source)) throw new Error(`Bundled package ${name} has no licence file. Add licenses/${target}.`);
-  fs.copyFileSync(source, path.join(output, "licenses", target));
+  fs.copyFileSync(source, path.join(licenses, target));
 }
 console.log(`Built Remote Draw plugin: ${output}\nBundled packages: ${[...packages].sort().join(", ")}`);

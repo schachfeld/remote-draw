@@ -3,32 +3,41 @@
 Draw on an iPad with Apple Pencil and have the drawing appear live in LearnHarness,
 where it is sent along with your next message or answer.
 
+It has two parts: an iPad app and a LearnHarness plugin. They talk directly to each other
+over your local network, without an account or a server in between.
+
+## Install
+
+You need a Mac with [LearnHarness](https://github.com/amosblomqvist/learnharness/releases)
+0.9.0 or newer, and an iPad with iPadOS 17 or newer and an Apple Pencil.
+
+**iPad app.** Join the beta through
+[TestFlight](https://testflight.apple.com/join/t1xpjwnE). The link works once Apple has
+approved the first public build.
+
+**Plugin.** In LearnHarness, open **Settings → Community plugins → Browse** and install
+**Remote Draw**, if it is listed there. Otherwise install it by hand:
+
+1. Download `remote-draw-<version>.zip` from the
+   [latest release](https://github.com/schachfeld/remote-draw/releases/latest).
+2. Unzip it into `<plugins directory>/remote-draw/dist/`, so that `manifest.json` is
+   directly in `dist/`. The plugins directory is shown under **Settings → Community
+   plugins**.
+3. Refresh the list there and enable **Remote Draw**. After an update by hand, restart
+   LearnHarness.
+
+**Pair them.** In LearnHarness, open **Settings → Remote Draw**, choose **Pair an iPad**
+and scan the QR code in the app. Then open a session and draw. See
+[`plugin/README.md`](plugin/README.md) for how it behaves.
+
+## In this repository
+
 | Folder | What it is |
 | --- | --- |
 | [`protocol/PROTOCOL.md`](protocol/PROTOCOL.md) | The messages the plugin and the iPad app exchange. Both sides build against it. |
 | [`plugin/`](plugin/) | The LearnHarness plugin (TypeScript). |
 | [`tools/`](tools/) | `fake-ipad.mjs` plays the iPad, for testing the plugin without one. |
 | [`ios/`](ios/) | The iPad app (Swift, PencilKit). |
-
-## Status
-
-1. **Done:** protocol, the plugin's background service (WebSocket server, Bonjour,
-   pairing, relay to app windows), the fake iPad, tests.
-2. **Done:** the plugin's window part: the pad, the pairing QR code and settings.
-   Checked in a real LearnHarness instance against the fake iPad.
-3. **Done:** the iPad app. Checked in the iPad simulator against the plugin's
-   background service. See [`ios/README.md`](ios/README.md).
-4. **Done, not yet tried live:** drawing without the pad open on the desktop. Unit
-   tested only; see [`plugin/README.md`](plugin/README.md#drawing-without-the-pad).
-5. **Next:** first run on a real iPad with Apple Pencil against LearnHarness.
-6. USB connection.
-
-## Installing the plugin into LearnHarness
-
-Build it, then copy `plugin/dist/` to `<plugins directory>/remote-draw/dist/`. The
-plugins directory is shown in LearnHarness under **Settings → Community plugins**.
-Refresh the list there, enable Remote Draw, and restart LearnHarness after later
-updates. See [`plugin/README.md`](plugin/README.md) for use.
 
 ## Plugin development
 
@@ -42,6 +51,10 @@ npm run typecheck
 npm test
 npm run build                          # writes plugin/dist/
 ```
+
+To release, raise `version` in `plugin/manifest.json` and `plugin/package.json` and run
+`npm run release`. It writes `plugin/release/remote-draw-<version>.zip`. Publish that
+ZIP as the only asset of a GitHub release tagged `v<version>`.
 
 ## Trying the connection without an iPad
 
