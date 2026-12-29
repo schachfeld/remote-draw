@@ -15,6 +15,8 @@ struct PairingScreen: View {
                     Text("Pair with your Mac").font(.largeTitle.weight(.bold))
                     Text("In LearnHarness, open Settings → Remote Draw and choose Pair an iPad. Then point the camera at the QR code.")
                         .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text("No Remote Draw in the settings? Install the Remote Draw plugin in LearnHarness first. [How to install it](https://github.com/schachfeld/remote-draw#install)")
+                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 scanner
                     .frame(maxWidth: 380).aspectRatio(1, contentMode: .fit)
