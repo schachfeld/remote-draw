@@ -6,6 +6,15 @@ where it is sent along with your next message or answer.
 It has two parts: an iPad app and a LearnHarness plugin. They talk directly to each other
 over your local network, without an account or a server in between.
 
+## Screenshots
+
+The question from LearnHarness appears on the iPad, and you draw your answer below it.
+
+<p>
+  <img src="docs/screenshots/ipad-problem-dark.png" width="49%" alt="Remote Draw on an iPad in dark mode: a physics problem with a hand-drawn trajectory and the worked solution below it">
+  <img src="docs/screenshots/ipad-explain-light.png" width="49%" alt="Remote Draw on an iPad in light mode: a question about the angles of a triangle, answered with a labelled sketch">
+</p>
+
 ## Install
 
 You need a Mac with [LearnHarness](https://github.com/amosblomqvist/learnharness/releases)
