@@ -12,8 +12,7 @@ You need a Mac with [LearnHarness](https://github.com/amosblomqvist/learnharness
 0.9.0 or newer, and an iPad with iPadOS 17 or newer and an Apple Pencil.
 
 **iPad app.** Join the beta through
-[TestFlight](https://testflight.apple.com/join/t1xpjwnE). The link works once Apple has
-approved the first public build.
+[TestFlight](https://testflight.apple.com/join/t1xpjwnE).
 
 **Plugin.** In LearnHarness, open **Settings → Community plugins → Browse** and install
 **Remote Draw**, if it is listed there. Otherwise install it by hand:
